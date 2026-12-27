@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<!-- Страница стенда. Открывать через stend.py: без него нет данных и связи с моделью. -->
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Стенд: консультант типографии «Оттиск»</title>
+<style>
+:root{--fon:#eef1ee;--list:#fff;--tekst:#1c2622;--tihiy:#5d6b65;--liniya:#d3dad6;--glav:#0b5d4a;--net:#b3261e}
+*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;flex-direction:column;background:var(--fon);color:var(--tekst);font:15px/1.5 "Segoe UI",Arial,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:12px 20px;background:var(--glav);color:#fff}
+h1{font-size:18px;margin:0 auto 0 0}header label{font-size:13px}input,select,textarea,button{font:inherit;border:1px solid var(--liniya);border-radius:6px;padding:7px 10px}
+header input{width:270px;margin-left:6px}main{flex:1;min-height:0;display:grid;grid-template-columns:230px minmax(0,1fr) minmax(0,1fr)}
+nav{padding:14px 10px;overflow:auto;border-right:1px solid var(--liniya)}nav button{display:block;width:100%;text-align:left;background:none;border-color:transparent;margin-bottom:4px;cursor:pointer}
+nav button[aria-current=true]{background:var(--list);border-color:var(--liniya);font-weight:600}
+#dok{overflow:auto;background:var(--list);padding:20px 26px;border-right:1px solid var(--liniya)}#dok h2{font-size:19px;margin:0 0 12px}#dok table{border-collapse:collapse;width:100%;margin:0 0 16px;font-variant-numeric:tabular-nums}
+#dok caption{text-align:left;font-weight:600;padding:4px 0}#dok td,#dok th{border:1px solid var(--liniya);padding:5px 8px;text-align:left;font-weight:400}#dok th{color:var(--tihiy)}
+#chat{display:flex;flex-direction:column;min-height:0}
+#lenta{flex:1;overflow:auto;padding:16px}.s{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px 14px;border-radius:10px;margin:0 0 10px;max-width:92%;background:var(--list);border:1px solid var(--liniya)}
+.k{margin-left:auto;background:#d9ebe4}.pod{font-size:13px;color:var(--tihiy);margin:-4px 0 16px}.pod button{font-size:13px;padding:2px 8px;margin-right:10px;background:none;cursor:pointer}.net{color:var(--net)}.tih{color:var(--tihiy)}
+form{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--liniya)}textarea{flex:1;resize:none;height:96px}
+.gl{background:var(--glav);color:#fff;border-color:var(--glav);cursor:pointer}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid #e0a100;outline-offset:1px}
+@media(max-width:900px){body{height:auto}main{display:block}nav,#dok{border-right:0;border-bottom:1px solid var(--liniya)}#dok{max-height:60vh}#lenta{min-height:300px}header input{width:100%;margin:0}}
+</style></head><body>
+<header><h1>Консультант типографии «Оттиск»</h1><label>Модель<input id="model"></label><button id="zanovo">Новый диалог</button></header>
+<main><nav id="menu" aria-label="Документы базы знаний"></nav><article id="dok"></article>
+<section id="chat"><div id="lenta" aria-live="polite"></div><form id="forma"><textarea id="svoe" aria-label="Сообщение" placeholder="Напишите сообщение. Enter - отправить, Shift+Enter - новая строка"></textarea><button class="gl">Отправить</button></form></section></main>
+<script>
+const $=id=>document.getElementById(id);let D,istoriya=[],zanyat=false,dialog=0;
+// Создает элемент с обычным текстом: ответ модели никогда не вставляется как HTML
+function el(tag,tekst,klass){const e=document.createElement(tag);if(tekst!=null)e.textContent=tekst;if(klass)e.className=klass;return e}
+// Добавляет в элемент текст, части между ** делает жирными
+function zhirnyy(e,tekst){tekst.split('**').forEach((x,n)=>e.append(n%2?el('strong',x):x));return e}
+// Показывает документ. Строки прайса «от 1 листа - 46 руб., от 51 - 37» превращает в таблицы.
+function pokazat(i){const d=D.dokumenty[i],a=$('dok');a.replaceChildren(el('h2',d.zagolovok));
+ [...$('menu').children].forEach((b,n)=>b.setAttribute('aria-current',n===i));
+ for(const abz of d.tekst.split(/\n\n+/)){const st=[...abz.matchAll(/от (\d+)(?: листа)? - (\d+)/g)];
+  if(st.length>2){const t=el('table');t.append(el('caption',abz.split(':')[0]));const r1=el('tr'),r2=el('tr');r1.append(el('th','Листов от'));r2.append(el('th','Цена за лист, ₽'));
+   for(const m of st){r1.append(el('td',m[1]));r2.append(el('td',m[2]))}t.append(r1,r2);a.append(t)}
+  else{const p=zhirnyy(el('p'),abz);p.style.whiteSpace='pre-line';a.append(p)}}a.scrollTop=0}
+// Запрещает отправку, пока модель отвечает
+function zanyato(da){zanyat=da;$('forma').querySelector('button').disabled=da}
+// Очищает переписку. Номер диалога меняется, чтобы опоздавший ответ не попал в новый
+function zanovo(){dialog++;istoriya=[];zanyato(false);$('lenta').replaceChildren(el('p',D.est_klyuch?'База знаний уже подключена. Напишите консультанту любой вопрос или заказ.':'Ключ не найден. Скопируйте .env.example в .env, впишите API_KEY и обновите страницу.','tih'))}
+// Отправляет сообщение вместе со всей перепиской и показывает ответ
+async function otpravit(tekst){const moy=dialog,L=$('lenta'),vopros=el('div',tekst,'s k'),zhdu=el('p','Модель отвечает, это может занять несколько минут…','tih');
+ zanyato(true);$('svoe').value='';L.append(vopros,zhdu);zhdu.scrollIntoView();
+ try{const r=await fetch('/api/otvet',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({istoriya:[...istoriya,{role:'user',content:tekst}],model:$('model').value.trim()})});
+  const o=await r.json();if(moy!==dialog)return;zhdu.remove();if(!r.ok)throw Error(o.oshibka);
+  if(!o.tekst)throw Error(o.oborvan?'Модель размышляла слишком долго и не успела ответить. Увеличьте MAX_TOKENS в .env.':'Модель вернула пустой ответ.');
+  istoriya.push({role:'user',content:tekst},{role:'assistant',content:o.tekst});L.append(zhirnyy(el('div',null,'s'),o.tekst));
+  const pod=el('div',null,'pod'),kop=el('button','Скопировать ответ');kop.onclick=async()=>{await navigator.clipboard.writeText(o.tekst);kop.textContent='Скопировано'};
+  pod.append(kop,[o.tokeny&&`Токенов: ${o.tokeny.toLocaleString('ru-RU')}`,o.stoimost!=null&&`стоимость: $${o.stoimost.toFixed(4)}`].filter(Boolean).join(', '));L.append(pod);
+  if(o.oborvan)L.append(el('p','Ответ оборван: достигнут предел длины. Увеличьте MAX_TOKENS в .env.','net'));vopros.scrollIntoView()}
+ catch(e){if(moy!==dialog)return;zhdu.remove();vopros.remove();L.append(el('p',e.message,'net'));$('svoe').value=tekst} // текст возвращается в поле, чтобы не набирать заново
+ zanyato(false)}
+$('forma').onsubmit=e=>{e.preventDefault();const t=$('svoe').value.trim();if(t&&!zanyat)otpravit(t)};
+$('svoe').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('forma').requestSubmit()}};
+$('zanovo').onclick=zanovo;
+fetch('/api/dannye').then(r=>r.json()).then(d=>{D=d;$('model').value=d.model;d.dokumenty.forEach((x,i)=>{const b=el('button',x.zagolovok.replace(/^ДОКУМЕНТ \d+\. /,''));b.onclick=()=>pokazat(i);$('menu').append(b)});pokazat(0);zanovo()});
+</script></body></html>
